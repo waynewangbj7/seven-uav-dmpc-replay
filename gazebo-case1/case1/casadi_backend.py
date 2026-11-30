@@ -23,10 +23,11 @@ class CasadiBackend:
     name = 'CasADi-IPOPT single shooting; 16 controls; Euclidean norm smoothing 0.01m'
     distance_floor = 0.01  # max per-error perturbation; compare with exact norm
 
-    def __init__(self, allow_feasible_fallback=False):
+    def __init__(self, allow_feasible_fallback=False, *, predict=rollout):
         self.models = {}
         self.logs = []
         self.allow_feasible_fallback = allow_feasible_fallback
+        self.predict = predict
 
     def model(self, count):
         if count in self.models:
@@ -91,11 +92,11 @@ class CasadiBackend:
             plan = candidates[-1]
         else:
             def exact_cost(plan):
-                predicted = rollout(state,plan)
+                predicted = self.predict(state,plan)
                 return float(np.linalg.norm(predicted[None,1:,:2]-targets,axis=2).sum())
             plan = min(candidates,key=exact_cost)
             self.logs[-1]['accepted_feasible_best_effort'] = True
-        states = rollout(state, plan)
+        states = self.predict(state, plan)
         exact = float(np.linalg.norm(states[None, 1:, :2] - targets, axis=2).sum())
         self.logs[-1]['unmodified_position_cost'] = exact
         return plan

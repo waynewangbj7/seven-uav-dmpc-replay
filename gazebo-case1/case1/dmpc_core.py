@@ -95,7 +95,7 @@ def pairwise_minimum(states_k):
                 best = d, (IDS[i], IDS[j])
     return best
 
-def estimate_from_previous_control(previous_plan, current_state):
+def estimate_from_previous_control(previous_plan, current_state, *, predict=rollout):
     """Paper Eq. (8): shift controls, repeat final input, integrate from now."""
     controls = np.vstack((previous_plan[1:], previous_plan[-1]))
-    return rollout(current_state, controls)
+    return predict(current_state, controls)

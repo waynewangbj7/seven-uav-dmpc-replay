@@ -13,7 +13,9 @@ from geometry_msgs.msg import Quaternion, Twist
 from nav_msgs.msg import Odometry
 from rclpy.duration import Duration
 from rclpy.node import Node
+from rclpy.qos import QoSProfile, ReliabilityPolicy
 from rclpy.signals import SignalHandlerOptions
+from std_msgs.msg import Float64MultiArray
 
 from x3_altitude_demo import (
     HOLD_SECONDS, MAX_HORIZONTAL_SPEED, TARGET_X, TARGET_Z, XY_TOLERANCE,
@@ -34,11 +36,13 @@ FOLLOWER_LAYOUT = (
 
 
 class Aircraft:
-    def __init__(self, node, prefix):
+    def __init__(self, node, prefix, *, world_commands=False):
         self.odom = None
         self.received = None
         self.stamp = None
-        self.command = node.create_publisher(Twist, f'{prefix}/cmd_vel', 10)
+        self.world_commands = world_commands
+        topic = 'cmd_vel_world' if world_commands else 'cmd_vel'
+        self.command = node.create_publisher(Twist, f'{prefix}/{topic}', 10)
         self.subscription = node.create_subscription(Odometry, f'{prefix}/odom', self.update, 10)
 
     def update(self, message):
@@ -52,27 +56,50 @@ class Aircraft:
         pose = self.odom.pose.pose
         vz = max(-vertical_limit, min(vertical_limit, 0.8 * (target_z - pose.position.z)))
         command = Twist()
-        command.linear.x, command.linear.y, command.linear.z = velocity_in_body_frame(
-            pose.orientation, vx / scale, vy / scale, vz,
-        )
+        if self.world_commands:
+            command.linear.x, command.linear.y, command.linear.z = vx / scale, vy / scale, vz
+        else:
+            command.linear.x, command.linear.y, command.linear.z = velocity_in_body_frame(
+                pose.orientation, vx / scale, vy / scale, vz,
+            )
         command.angular.z = yaw_rate
         self.command.publish(command)
         return vx / scale, vy / scale, yaw_rate
 
 
 class PairDemo(Node):
-    def __init__(self, planner=None, layout=FOLLOWER_LAYOUT[:1]):
+    def __init__(self, planner=None, layout=FOLLOWER_LAYOUT[:1], *, world_commands=False):
         demo_names = {
             1: 'x3_pair_demo', 2: 'x3_trio_demo', 4: 'x3_five_demo', 6: 'x3_seven_demo',
         }
         super().__init__(demo_names[len(layout)])
         self.planner = planner
-        self.leader = Aircraft(self, '/x3')
-        self.aircraft = (self.leader,) + tuple(Aircraft(self, prefix) for _, prefix, _ in layout)
+        self.leader = Aircraft(self, '/x3', world_commands=world_commands)
+        self.aircraft = (self.leader,) + tuple(
+            Aircraft(self, prefix, world_commands=world_commands) for _, prefix, _ in layout
+        )
         self.follower = self.aircraft[1]
         self.follower_names = tuple(name for name, _, _ in layout)
         self.offsets = tuple(offset for _, _, offset in layout)
         self.speed_limits = (MAX_HORIZONTAL_SPEED,) + (FOLLOWER_SPEED_LIMIT,) * len(self.offsets)
+        self.prediction_audit = None
+        if planner is not None and planner.capture_prediction:
+            qos = QoSProfile(depth=20, reliability=ReliabilityPolicy.BEST_EFFORT)
+            self.prediction_audit = self.create_publisher(
+                Float64MultiArray, '/x3_pair/prediction_audit', qos,
+            )
+            self.prediction_cycle = 0
+
+    def publish_prediction(self):
+        states, solutions = self.planner.latest_prediction
+        self.prediction_cycle += 1
+        # Cycle ID followed by initial state, controls and reference trajectory for each aircraft.
+        data = [float(self.prediction_cycle)]
+        for state, (controls, path) in zip(states, solutions, strict=True):
+            data.extend(state.tolist())
+            data.extend(controls.ravel().tolist())
+            data.extend(path.ravel().tolist())
+        self.prediction_audit.publish(Float64MultiArray(data=data))
 
     def run(self, telemetry_file):
         start = monotonic()
@@ -114,6 +141,8 @@ class PairDemo(Node):
                     ))
             if self.planner is not None:
                 fields.extend(self.planner.telemetry_fields)
+                if self.planner.leader_prediction is not None:
+                    fields.append('leader_prediction_source')
             telemetry.writerow(fields)
 
         first_stamp = None
@@ -175,6 +204,8 @@ class PairDemo(Node):
                     self.aircraft, commands, self.speed_limits, strict=True,
                 )
             ]
+            if self.prediction_audit is not None and solver_info[0] == 'dmpc':
+                self.publish_prediction()
 
             if telemetry is not None:
                 row = (
@@ -188,6 +219,8 @@ class PairDemo(Node):
                         row += (position.x, position.y, position.z, *target, error)
                 if self.planner is not None:
                     row += (*solver_info, *(value for command in applied for value in command))
+                    if self.planner.leader_prediction is not None:
+                        row += ('cpp' if solver_info[0] == 'dmpc' else '',)
                 telemetry.writerow(row)
 
             if now >= next_log:
@@ -219,22 +252,42 @@ def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument('--csv', type=Path, help='Write a new run CSV.')
     parser.add_argument('--dmpc', action='store_true', help='Use local CasADi optimizers during translation.')
+    parser.add_argument('--cpp-actuation', action='store_true',
+                        help='Publish world-frame references for the C++ velocity nodes.')
+    parser.add_argument('--prediction-audit', action='store_true',
+                        help='Publish accepted two-aircraft predictions for C++ comparison.')
+    parser.add_argument('--native-leader-prediction', type=Path,
+                        help='Use this C++ library to predict the leader path for the follower.')
     group = parser.add_mutually_exclusive_group()
     group.add_argument('--trio', dest='count', action='store_const', const=3)
     group.add_argument('--five', dest='count', action='store_const', const=5)
     group.add_argument('--seven', dest='count', action='store_const', const=7)
     parser.set_defaults(count=2)
     options, ros_args = parser.parse_known_args()
+    if options.prediction_audit and (not options.dmpc or options.count != 2):
+        parser.error('--prediction-audit requires the two-aircraft DMPC mode')
+    if options.native_leader_prediction and not options.dmpc:
+        parser.error('--native-leader-prediction requires --dmpc')
     layout = FOLLOWER_LAYOUT[:options.count - 1]
     planner = None
     if options.dmpc:
         from x3_dmpc import FormationPlanner
 
+        leader_prediction = None
+        if options.native_leader_prediction:
+            from x3_native_prediction import NativePrediction
+
+            try:
+                leader_prediction = NativePrediction(options.native_leader_prediction)
+            except (OSError, AttributeError) as error:
+                parser.error(f'Unable to load the C++ prediction library: {error}')
         offsets = tuple(offset for _, _, offset in layout)
         names = ('leader',) + tuple(name for name, _, _ in layout)
-        planner = FormationPlanner(TARGET_X, offsets, MAX_HORIZONTAL_SPEED, FOLLOWER_SPEED_LIMIT, names)
+        planner = FormationPlanner(TARGET_X, offsets, MAX_HORIZONTAL_SPEED, FOLLOWER_SPEED_LIMIT,
+                                   names, capture_prediction=options.prediction_audit,
+                                   leader_prediction=leader_prediction)
     rclpy.init(args=ros_args, signal_handler_options=SignalHandlerOptions.NO)
-    node = PairDemo(planner, layout=layout)
+    node = PairDemo(planner, layout=layout, world_commands=options.cpp_actuation)
     try:
         output = options.csv.open('x', encoding='utf-8', newline='') if options.csv else nullcontext()
         with output as telemetry_file:

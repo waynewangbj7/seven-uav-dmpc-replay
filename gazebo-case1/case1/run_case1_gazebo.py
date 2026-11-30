@@ -43,10 +43,12 @@ def yaw_of(q):
 
 
 class CasePlanner:
-    def __init__(self):
+    def __init__(self, *, native_prediction=None):
         initial, _ = base.initialize_events(base.INITIAL)
         self.events = EngineeringEvents(list(initial.agents.values()), seed=base.CASE1_EVENT_SEED)
-        self.backend = CasadiBackend(allow_feasible_fallback=True)
+        self.native_prediction = native_prediction
+        self.predict = base.rollout if native_prediction is None else native_prediction
+        self.backend = CasadiBackend(allow_feasible_fallback=True, predict=self.predict)
         self.backend.model(1)
         self.warm = np.zeros((7, base.N, 2))
         self.previous = None
@@ -60,7 +62,8 @@ class CasePlanner:
         if self.previous is None:
             estimates = [base.constant_velocity_prediction(s) for s in state]
         else:
-            estimates = [base.estimate_from_previous_control(p, s) for p, s in zip(self.previous, state)]
+            estimates = [base.estimate_from_previous_control(p, s, predict=self.predict)
+                         for p, s in zip(self.previous, state)]
         plans = np.zeros_like(self.warm)
         log_start = len(self.backend.logs)
         log_owners = []
@@ -117,10 +120,11 @@ class CasePlanner:
 
 
 class CaseFlight(Node):
-    def __init__(self):
+    def __init__(self, *, world_commands=False, native_prediction=None):
         super().__init__('x3_case1_gazebo')
-        self.aircraft = tuple(Aircraft(self, prefix) for prefix in PREFIXES)
-        self.planner = CasePlanner()
+        self.aircraft = tuple(Aircraft(self, prefix, world_commands=world_commands)
+                              for prefix in PREFIXES)
+        self.planner = CasePlanner(native_prediction=native_prediction)
 
     def prepare(self):
         start = monotonic()
@@ -256,6 +260,9 @@ class CaseFlight(Node):
         summary = dict(final, start_sim_time_s=t0, end_sim_time_s=stamp, outcome='target_reached' if reached else 'time_limit',
                        initial_xy_error_m=initial_xy_error, events=actual, expected_events=expected,
                        exact_event_sequence=actual==expected)
+        if self.planner.native_prediction is not None:
+            summary['prediction_source'] = 'cpp'
+            summary['cpp_rollout_calls'] = self.planner.native_prediction.calls
         (folder/'summary.json').write_text(json.dumps(summary,indent=2))
         print(json.dumps(summary),flush=True)
         return reached and actual==expected

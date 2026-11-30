@@ -16,6 +16,8 @@
 | `replay/` + `case-data/` | 回放节点、播放面板、5 组种子原始数据、MATLAB 验证 | [回放说明](replay/README.md) |
 | `gazebo-case1/` | 七机闭环仿真：DMPC 求解、Gazebo 场景、四场单箱对照、双箱定稿 | [仿真说明](gazebo-case1/README.md) |
 
+**C++ 补充**将轨迹预测与 ROS 2 速度执行迁入 C++，并在同一双箱场景下复跑完整任务。 [构建、复跑与验收数据](gazebo-case1/x3_cpp_control/README.md)
+
 ![Gazebo 中的七机编队](gazebo-case1/media/gazebo-box-1.png)
 
 ---
@@ -46,9 +48,10 @@
 
 ### 看回放（只需 Python + ROS 2）
 
+先在 Ubuntu 终端加载 ROS 2 Jazzy 环境，再从仓库根目录运行。
+
 ```bash
-source /opt/ros/jazzy/setup.bash
-python3 replay/replay_case1.py --archive "$PWD/case-data" --rviz
+python3 replay/replay_case1.py --archive case-data --rviz
 ```
 
 浏览器打开终端提示的地址（默认 `http://localhost:8765/`），面板支持暂停、单步、事件跳转。

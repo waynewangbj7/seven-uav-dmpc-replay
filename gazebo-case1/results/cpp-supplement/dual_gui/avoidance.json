@@ -1,0 +1,59 @@
+{
+  "outcome": "arrived",
+  "elapsed_s": 107.69999999999996,
+  "start_sim_time_s": 220.58,
+  "min_body_clearance_m": 0.375102497911769,
+  "min_inter_uav_m": 1.0456898933363425,
+  "peak_formation_error_m": 1.4251044442023137,
+  "final_formation_error_m": 1.1222927918543739e-05,
+  "final_goal_error_m": 0.0011033968896143262,
+  "final_height_error_m": 6.409550652097806e-05,
+  "offsets": [
+    [
+      0.0,
+      0.0
+    ],
+    [
+      -1.0,
+      -1.7320508075688772
+    ],
+    [
+      -2.0,
+      0.0
+    ],
+    [
+      -4.0,
+      0.0
+    ],
+    [
+      -6.0,
+      0.0
+    ],
+    [
+      -3.0,
+      -1.7320508075688772
+    ],
+    [
+      -4.0,
+      -3.4641016151377544
+    ]
+  ],
+  "origin": [
+    54.588071567344635,
+    0.0036115797525532413
+  ],
+  "detours": {
+    "orange_container": [
+      "UAV-2",
+      "UAV-6"
+    ],
+    "outer_container": [
+      "UAV-7"
+    ]
+  },
+  "detouring_aircraft": [
+    "UAV-2",
+    "UAV-6",
+    "UAV-7"
+  ]
+}

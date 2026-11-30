@@ -105,8 +105,12 @@ def measured_state(odometry, speed_limit):
 
 
 class FormationPlanner:
-    def __init__(self, target_x, follower_offsets, leader_speed, follower_speed, names):
+    def __init__(self, target_x, follower_offsets, leader_speed, follower_speed, names,
+                 *, capture_prediction=False, leader_prediction=None):
         self.backend = CasadiBackend()
+        self.capture_prediction = capture_prediction
+        self.leader_prediction = leader_prediction
+        self.latest_prediction = None
         self.goal = np.tile([target_x, 0.0], (N, 1))
         self.offsets = [np.array([0.0, offset]) for offset in follower_offsets]
         self.speed_limits = (leader_speed,) + (follower_speed,) * len(follower_offsets)
@@ -126,6 +130,7 @@ class FormationPlanner:
 
     def plan(self, *odometry):
         start = perf_counter()
+        self.latest_prediction = None
         states = [
             measured_state(odom, speed_limit)
             for odom, speed_limit in zip(odometry, self.speed_limits, strict=True)
@@ -142,8 +147,8 @@ class FormationPlanner:
             if controls is None:
                 break
             if i == 0:
-                leader_path = path
-            solutions.append(controls)
+                leader_path = path if self.leader_prediction is None else self.leader_prediction(state, controls)
+            solutions.append((controls, path))
 
         duration = perf_counter() - start
         timing = (*statuses, *solve_ms, duration * 1000.0)
@@ -153,9 +158,11 @@ class FormationPlanner:
             return None, ('fallback_solver', *timing)
 
         commands = []
-        for i, (state, controls) in enumerate(zip(states, solutions, strict=True)):
+        for i, (state, (controls, _)) in enumerate(zip(states, solutions, strict=True)):
             self.warm[i] = np.vstack((controls[1:], controls[-1]))
             speed, yaw_rate = controls[0]
             yaw = state[3]
             commands.append((speed * cos(yaw), speed * sin(yaw), yaw_rate))
+        if self.capture_prediction:
+            self.latest_prediction = (states, solutions)
         return commands, ('dmpc', *timing)
