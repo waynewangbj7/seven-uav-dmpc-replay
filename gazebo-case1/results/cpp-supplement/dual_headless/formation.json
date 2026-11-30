@@ -1,0 +1,165 @@
+{
+  "gazebo_s": 181.8,
+  "case_s": 60.599999999999994,
+  "min_sampled_spacing_m": 1.5706692998371794,
+  "final_slot_error_m": 0.022832786537933275,
+  "connected_count": 7,
+  "leader_goal_distance_m": 0.4595514807980438,
+  "peak_solver_ms": 150.69648700227845,
+  "feasible_fallbacks": 3,
+  "final_speed_error_m_s": 0.008521447732066811,
+  "final_yaw_deg": 0.827183094187537,
+  "links": [
+    [
+      "UAV-2",
+      "UAV-3",
+      3
+    ],
+    [
+      "UAV-2",
+      "UAV-6",
+      4
+    ],
+    [
+      "UAV-3",
+      "UAV-1",
+      1
+    ],
+    [
+      "UAV-3",
+      "UAV-2",
+      6
+    ],
+    [
+      "UAV-3",
+      "UAV-4",
+      4
+    ],
+    [
+      "UAV-3",
+      "UAV-6",
+      5
+    ],
+    [
+      "UAV-4",
+      "UAV-3",
+      1
+    ],
+    [
+      "UAV-4",
+      "UAV-5",
+      4
+    ],
+    [
+      "UAV-4",
+      "UAV-6",
+      6
+    ],
+    [
+      "UAV-6",
+      "UAV-2",
+      1
+    ],
+    [
+      "UAV-6",
+      "UAV-3",
+      2
+    ],
+    [
+      "UAV-6",
+      "UAV-4",
+      3
+    ],
+    [
+      "UAV-6",
+      "UAV-7",
+      5
+    ],
+    [
+      "UAV-7",
+      "UAV-6",
+      2
+    ]
+  ],
+  "start_sim_time_s": 34.0,
+  "end_sim_time_s": 215.8,
+  "outcome": "target_reached",
+  "initial_xy_error_m": 0.00494404459266678,
+  "events": [
+    [
+      "S2",
+      [
+        "UAV-4",
+        "UAV-5"
+      ]
+    ],
+    [
+      "S5",
+      [
+        "UAV-2",
+        "UAV-6"
+      ]
+    ],
+    [
+      "S6",
+      [
+        "UAV-3",
+        "UAV-6"
+      ]
+    ],
+    [
+      "S6",
+      [
+        "UAV-3",
+        "UAV-4"
+      ]
+    ],
+    [
+      "S6",
+      [
+        "UAV-4",
+        "UAV-6"
+      ]
+    ]
+  ],
+  "expected_events": [
+    [
+      "S2",
+      [
+        "UAV-4",
+        "UAV-5"
+      ]
+    ],
+    [
+      "S5",
+      [
+        "UAV-2",
+        "UAV-6"
+      ]
+    ],
+    [
+      "S6",
+      [
+        "UAV-3",
+        "UAV-6"
+      ]
+    ],
+    [
+      "S6",
+      [
+        "UAV-3",
+        "UAV-4"
+      ]
+    ],
+    [
+      "S6",
+      [
+        "UAV-4",
+        "UAV-6"
+      ]
+    ]
+  ],
+  "exact_event_sequence": true,
+  "prediction_source": "cpp",
+  "cpp_rollout_calls": 2834
+}

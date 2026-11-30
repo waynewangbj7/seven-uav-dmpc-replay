@@ -35,9 +35,10 @@ def smoothstep(fraction):
 
 
 class AvoidanceFlight(Node):
-    def __init__(self, geometry, staggered):
+    def __init__(self, geometry, staggered, *, world_commands=False):
         super().__init__('case1_static_obstacle')
-        self.aircraft = tuple(Aircraft(self,prefix) for prefix in PREFIXES)
+        self.aircraft = tuple(Aircraft(self, prefix, world_commands=world_commands)
+                              for prefix in PREFIXES)
         self.offsets = np.array(geometry['offsets'],dtype=float)
         self.route = np.array(geometry['route'],dtype=float)
         self.obstacles = geometry['obstacles']

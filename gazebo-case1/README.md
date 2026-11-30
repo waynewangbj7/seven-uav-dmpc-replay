@@ -21,10 +21,11 @@
 
 使用 Ubuntu 24.04、ROS 2 Jazzy 和 Gazebo Harmonic。安装 ROS 2 Jazzy 后，使用对应的 `ros_gz` 套件。 [Gazebo 与 ROS 安装说明](https://gazebosim.org/docs/harmonic/ros_installation/)
 
+先在 Ubuntu 终端加载 ROS 2 Jazzy 环境，再从仓库根目录运行。
+
 ```bash
 cd gazebo-case1
 sudo apt install ros-jazzy-ros-gz python3-venv
-source /opt/ros/jazzy/setup.bash
 python3 -m venv --system-site-packages .venv
 .venv/bin/python -m pip install -r requirements.txt
 gz fuel download -u 'https://fuel.gazebosim.org/1.0/OpenRobotics/models/X3 UAV/4'
@@ -43,6 +44,7 @@ bash run.sh dual
 - [设计思路、实现历程和修正记录](docs/process.md)
 - [实验数据、四场景小结与双箱定稿](docs/experiments.md)
 - [复跑、排查和归档说明](docs/reproduce.md)
+- [C++ 预测与 ROS 2 执行补充](x3_cpp_control/README.md)
 - [优化建议与后续验证](docs/roadmap.md)
 - [代码与资产来源](NOTICE.md)
 - [早期程序与阶段文字记录](history/README.md)
