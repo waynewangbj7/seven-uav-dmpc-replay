@@ -46,6 +46,24 @@ bash x3_cpp_control/run_pair_dmpc.sh native-seven seven_cpp.csv
 | 双机空场 | 98/98 | 24.2 mm | [飞行](../results/cpp-supplement/pair.csv) · [在线预测核对](../results/cpp-supplement/pair_prediction.csv) |
 | 七机空场 | 102/102 | 26.1 mm | [飞行](../results/cpp-supplement/seven.csv) |
 
+## Case 1 双向航向角跨界回归测试
+
+测试沿用正式 Case 1 的平面动力学，使用固定初值和 `0.3 s` 步长。航向依次为 `3.120000 → −3.118185 → 3.105000 rad`。参考轨迹须跨越正负两个边界。测试逐点比较 `x`、`y`、`v`、`yaw`，航向差按 `[-π, π)` 环绕，绝对误差阈值为 `1e-12`。
+
+需要 CMake 3.16 或更新版本、C++17 编译器，以及已安装 NumPy 的 Python 3。可在 Ubuntu 24.04 或 WSL 中从仓库根目录运行。
+
+```bash
+cmake -S gazebo-case1/case1/cpp_dynamics -B build/case1-dynamics -DCMAKE_BUILD_TYPE=Release
+cmake --build build/case1-dynamics
+ctest --test-dir build/case1-dynamics --output-on-failure
+```
+
+把最后一条命令的 `--output-on-failure` 换成 `-V`，可以查看跨界序列和各分量最大误差。每次运行会在 `build/case1-dynamics/wrap-results/` 下生成独立的输入副本、Python 与 C++ 的 CSV 和误差摘要。测试可独立于 ROS 2、Gazebo 与 CasADi/IPOPT 运行。
+
+本次验证的最大绝对差为 `0.000e+00`。在临时副本中把 C++ 环绕周期从 `2π` 改为 `π` 并重新编译后，CTest 在第 2 步（`0.60 s`）报告 `yaw` 超限。恢复源码并重新编译后再次通过。
+
+固定输入和比较脚本：[wrap_case.json](../case1/cpp_dynamics/wrap_case.json)、[verify_wrap.py](../case1/cpp_dynamics/verify_wrap.py)。
+
 ## 完整任务验收
 
 七架机完成起飞、入路、Case 1 成队、串联绕过两个集装箱和降落。两次 C++ 运行的五个成队事件顺序与归档基线一致。
