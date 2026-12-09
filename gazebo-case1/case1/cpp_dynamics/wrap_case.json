@@ -1,0 +1,8 @@
+{
+  "dt_s": 0.3,
+  "initial_x_y_speed_yaw": [0.0, 0.0, 20.0, 3.12],
+  "controls_acceleration_yaw_rate": [
+    [0.5, 0.15],
+    [-0.5, -0.2]
+  ]
+}
